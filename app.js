@@ -366,7 +366,7 @@ function classifyStickerColor([red, green, blue]) {
   const delta = maximum - minimum;
   if (maximum < .26) return null;
   const saturation = delta / maximum;
-  if (saturation < .42) return maximum > .53 ? "W" : null;
+  if (saturation < .48) return maximum > .53 ? "W" : null;
   if (saturation < .52) return null;
   let hue;
   if (maximum === red / 255) hue = 60 * (((green - blue) / 255 / delta) % 6);
