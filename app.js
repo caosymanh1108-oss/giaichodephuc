@@ -32,6 +32,7 @@ const cameraCanvas = document.querySelector("#camera-canvas");
 let pendingPhoto = null;
 let cropRect = null;
 let cropStart = null;
+let photoQueue = [];
 
 document.querySelectorAll(".color-choice").forEach((button) => {
   const color = button.dataset.color;
@@ -47,8 +48,8 @@ document.querySelectorAll('input[name="cube-size"]').forEach((radio) => {
     hideSolution();
     document.querySelector("#orientation-note").hidden = cubeSize !== 3;
     setEntryMessage(cubeSize === 3
-      ? "Đã chọn khối 3×3. Nhập màu đúng như trên khối thực tế; lời giải sẽ chỉ chạy sau khi trạng thái được kiểm tra."
-      : `Đã chọn khối ${cubeSize}×${cubeSize}. Bạn có thể nhập màu và lưu ảnh tham khảo; tính lời giải tự động hiện chỉ hỗ trợ 3×3.`);
+      ? "Đã chọn khối 3×3. Nhập hoặc nhận diện màu từng mặt; lời giải chỉ chạy sau khi trạng thái được kiểm tra."
+      : `Đã chọn khối ${cubeSize}×${cubeSize}. Bạn có thể nhập hoặc nhận diện màu; tính lời giải tự động hiện chỉ hỗ trợ 3×3.`);
   });
 });
 
@@ -59,6 +60,23 @@ function selectColor(color) {
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
+}
+
+function isFaceComplete(face) {
+  return faceState[face]?.length === cubeSize * cubeSize && faceState[face].every((color) => COLOR_CHARS.includes(color));
+}
+
+function nextIncompleteFace(afterFace) {
+  const start = FACE_ORDER.indexOf(afterFace);
+  for (let offset = 1; offset < FACE_ORDER.length; offset += 1) {
+    const face = FACE_ORDER[(start + offset) % FACE_ORDER.length];
+    if (!isFaceComplete(face)) return face;
+  }
+  return null;
+}
+
+function focusActiveFace() {
+  faceGrid.querySelector(`[data-face="${activeFace}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function renderFaces() {
@@ -118,10 +136,26 @@ function renderFaces() {
       sticker.addEventListener("click", () => {
         hideSolution();
         setEntryMessage("");
-        activeFace = face;
+        const wasComplete = isFaceComplete(face);
         faceState[face][index] = selectedColor;
+        const completedNow = !wasComplete && isFaceComplete(face);
+        const nextFace = completedNow ? nextIncompleteFace(face) : null;
+        activeFace = nextFace || face;
         renderFaces();
         updateProgress();
+        if (completedNow) {
+          setEntryMessage(nextFace
+            ? `Đã nhập xong ${FACE_NAMES[face]}. Đang chuyển sang ${FACE_NAMES[nextFace]}.`
+            : "Đã nhập đủ màu cả 6 mặt. Nhấn kiểm tra để xem lời giải.", "success");
+          focusActiveFace();
+          if (photoQueue.length && nextFace) window.setTimeout(openNextQueuedPhoto, 0);
+          else if (photoQueue.length) {
+            const remaining = photoQueue.length;
+            photoQueue = [];
+            updatePhotoQueueNote();
+            showToast(`Đã nhập đủ 6 mặt; còn ${remaining} ảnh chưa dùng.`);
+          }
+        }
       });
       stickers.append(sticker);
     }
@@ -172,19 +206,38 @@ function openRecognition(file, face) {
     cropStart = null;
     document.querySelector("#recognition-face-label").textContent = FACE_NAMES[face];
     setRecognitionMessage("");
+    updatePhotoQueueNote();
     drawRecognitionCanvas();
     if (typeof recognitionDialog.showModal === "function") recognitionDialog.showModal();
     else {
       URL.revokeObjectURL(url);
       pendingPhoto = null;
+      photoQueue = [];
+      updatePhotoQueueNote();
       showToast("Trình duyệt này chưa hỗ trợ nhận diện ảnh. Hãy nhập màu thủ công.");
     }
   };
   image.onerror = () => {
     URL.revokeObjectURL(url);
+    photoQueue = [];
+    updatePhotoQueueNote();
     showToast("Không mở được ảnh. Hãy thử tệp JPG, PNG hoặc WebP khác.");
   };
   image.src = url;
+}
+
+function updatePhotoQueueNote() {
+  const note = document.querySelector("#photo-queue-note");
+  note.textContent = photoQueue.length
+    ? `Còn ${photoQueue.length} ảnh trong hàng đợi; ảnh tiếp theo mở sau khi mặt này đủ màu.`
+    : "Ảnh này sẽ được nhập vào mặt đang chọn.";
+}
+
+function openNextQueuedPhoto() {
+  if (!photoQueue.length || recognitionDialog.open) return;
+  const file = photoQueue.shift();
+  updatePhotoQueueNote();
+  openRecognition(file, activeFace);
 }
 
 function defaultCrop() {
@@ -251,17 +304,11 @@ recognitionCanvas.addEventListener("pointermove", (event) => {
   const point = cropPoint(event);
   const dx = point.x - cropStart.x;
   const dy = point.y - cropStart.y;
-  const side = Math.min(
-    Math.abs(dx),
-    Math.abs(dy),
-    dx < 0 ? cropStart.x : recognitionCanvas.width - cropStart.x,
-    dy < 0 ? cropStart.y : recognitionCanvas.height - cropStart.y,
-  );
   cropRect = {
-    x: dx < 0 ? cropStart.x - side : cropStart.x,
-    y: dy < 0 ? cropStart.y - side : cropStart.y,
-    width: side,
-    height: side,
+    x: Math.min(cropStart.x, point.x),
+    y: Math.min(cropStart.y, point.y),
+    width: Math.abs(dx),
+    height: Math.abs(dy),
   };
   drawRecognitionCanvas();
 });
@@ -281,19 +328,36 @@ function median(values) {
 }
 
 function sampleStickerColor(context, centerX, centerY, cellWidth, cellHeight) {
-  const side = Math.max(2, Math.floor(Math.min(cellWidth, cellHeight) * .32));
-  const x = Math.max(0, Math.min(recognitionSource.width - side, Math.round(centerX - side / 2)));
-  const y = Math.max(0, Math.min(recognitionSource.height - side, Math.round(centerY - side / 2)));
-  const pixels = context.getImageData(x, y, side, side).data;
-  const red = [];
-  const green = [];
-  const blue = [];
-  for (let index = 0; index < pixels.length; index += 4) {
-    red.push(pixels[index]);
-    green.push(pixels[index + 1]);
-    blue.push(pixels[index + 2]);
+  const cellSize = Math.min(cellWidth, cellHeight);
+  const insetSide = Math.max(2, Math.floor(cellSize * .16));
+  const centerSide = Math.max(2, Math.floor(cellSize * .18));
+  const offsetX = cellWidth * .14;
+  const offsetY = cellHeight * .14;
+  const sampleAt = (sampleX, sampleY, side) => {
+    const x = Math.max(0, Math.min(recognitionSource.width - side, Math.round(sampleX - side / 2)));
+    const y = Math.max(0, Math.min(recognitionSource.height - side, Math.round(sampleY - side / 2)));
+    const pixels = context.getImageData(x, y, side, side).data;
+    const red = [];
+    const green = [];
+    const blue = [];
+    for (let index = 0; index < pixels.length; index += 4) {
+      red.push(pixels[index]);
+      green.push(pixels[index + 1]);
+      blue.push(pixels[index + 2]);
+    }
+    return classifyStickerColor([median(red), median(green), median(blue)]);
+  };
+  const votes = [sampleAt(centerX, centerY, centerSide)];
+  for (const directionX of [-1, 1]) {
+    for (const directionY of [-1, 1]) {
+      votes.push(sampleAt(centerX + directionX * offsetX, centerY + directionY * offsetY, insetSide));
+    }
   }
-  return classifyStickerColor([median(red), median(green), median(blue)]);
+  const counts = Object.fromEntries(COLOR_CHARS.map((color) => [color, votes.filter((vote) => vote === color).length]));
+  const best = COLOR_CHARS.reduce((winner, color) => counts[color] > counts[winner] ? color : winner, COLOR_CHARS[0]);
+  const secondBest = COLOR_CHARS.reduce((count, color) => color === best ? count : Math.max(count, counts[color]), 0);
+  const unknownCount = votes.filter((vote) => !vote).length;
+  return counts[best] >= 2 && counts[best] > Math.max(secondBest, unknownCount) ? best : null;
 }
 
 function classifyStickerColor([red, green, blue]) {
@@ -301,7 +365,9 @@ function classifyStickerColor([red, green, blue]) {
   const minimum = Math.min(red, green, blue) / 255;
   const delta = maximum - minimum;
   if (maximum < .26) return null;
-  if (delta < .22 * maximum) return maximum > .53 ? "W" : null;
+  const saturation = delta / maximum;
+  if (saturation < .42) return maximum > .53 ? "W" : null;
+  if (saturation < .52) return null;
   let hue;
   if (maximum === red / 255) hue = 60 * (((green - blue) / 255 / delta) % 6);
   else if (maximum === green / 255) hue = 60 * ((blue - red) / 255 / delta + 2);
@@ -311,7 +377,7 @@ function classifyStickerColor([red, green, blue]) {
   if (hue >= 18 && hue < 38) return "O";
   if (hue >= 42 && hue < 67) return "Y";
   if (hue >= 75 && hue < 165) return "G";
-  if (hue >= 185 && hue < 260) return "B";
+  if (hue >= 170 && hue < 260) return "B";
   return null;
 }
 
@@ -322,8 +388,8 @@ function setRecognitionMessage(message, type = "") {
 }
 
 document.querySelector("#recognize-face").addEventListener("click", () => {
-  if (!pendingPhoto || !cropRect || cropRect.width < cubeSize * 12) {
-    setRecognitionMessage("Khung quá nhỏ. Khoanh lại một vùng lớn, bao trọn cả mặt Rubik.", "error");
+  if (!pendingPhoto || !cropRect || cropRect.width < cubeSize * 12 || cropRect.height < cubeSize * 12) {
+    setRecognitionMessage("Khung quá nhỏ. Kéo lại khung đủ lớn để bao trọn mặt Rubik.", "error");
     return;
   }
   const cellWidth = cropRect.width / cubeSize;
@@ -346,32 +412,54 @@ document.querySelector("#recognize-face").addEventListener("click", () => {
   faceState[face] = detected;
   photos[face].push(photo);
   pendingPhoto = null;
-  activeFace = face;
+  const nextFace = isFaceComplete(face) ? nextIncompleteFace(face) : null;
+  activeFace = nextFace || face;
   hideSolution();
   renderFaces();
   updateProgress();
   const count = detected.filter(Boolean).length;
-  closeRecognitionDialog();
+  const continueQueue = count === detected.length && Boolean(nextFace && photoQueue.length);
+  closeRecognitionDialog(continueQueue);
   if (count === detected.length) {
-    setEntryMessage(`Đã nhận diện ${count}/${detected.length} ô ở ${FACE_NAMES[face]}. Hãy kiểm tra màu và sửa ô nào chưa đúng.`, "success");
+    setEntryMessage(nextFace
+      ? `Đã nhận diện ${count}/${detected.length} ô ở ${FACE_NAMES[face]}. Kiểm tra màu rồi tiếp tục với ${FACE_NAMES[nextFace]}.`
+      : `Đã nhận diện ${count}/${detected.length} ô ở ${FACE_NAMES[face]}. Hãy kiểm tra màu và sửa ô nào chưa đúng.`, "success");
+    if (nextFace) focusActiveFace();
+    if (photoQueue.length && !nextFace) {
+      const remaining = photoQueue.length;
+      photoQueue = [];
+      updatePhotoQueueNote();
+      setEntryMessage(`Đã nhận diện đủ cả 6 mặt. Còn ${remaining} ảnh chưa dùng; hãy kiểm tra màu rồi tiếp tục.`, "success");
+    }
   } else {
     setEntryMessage(`Nhận diện được ${count}/${detected.length} ô ở ${FACE_NAMES[face]}. Tô các ô còn trống hoặc chưa rõ rồi kiểm tra lại.`, "error");
   }
 });
 
-document.querySelector("#recognition-close").addEventListener("click", closeRecognitionDialog);
-document.querySelector("#recognition-cancel").addEventListener("click", closeRecognitionDialog);
+document.querySelector("#recognition-close").addEventListener("click", cancelRecognition);
+document.querySelector("#recognition-cancel").addEventListener("click", cancelRecognition);
 recognitionDialog.addEventListener("click", (event) => {
-  if (event.target === recognitionDialog) closeRecognitionDialog();
+  if (event.target === recognitionDialog) cancelRecognition();
+});
+recognitionDialog.addEventListener("cancel", () => {
+  photoQueue = [];
+  updatePhotoQueueNote();
 });
 recognitionDialog.addEventListener("close", () => {
   if (pendingPhoto) URL.revokeObjectURL(pendingPhoto.url);
   pendingPhoto = null;
   cropRect = null;
   cropStart = null;
+  updatePhotoQueueNote();
 });
-function closeRecognitionDialog() {
+function closeRecognitionDialog(continueQueue = false) {
+  if (continueQueue) recognitionDialog.addEventListener("close", openNextQueuedPhoto, { once: true });
   if (recognitionDialog.open) recognitionDialog.close();
+}
+function cancelRecognition() {
+  photoQueue = [];
+  updatePhotoQueueNote();
+  closeRecognitionDialog();
 }
 
 function setActiveFace(face) {
@@ -380,7 +468,7 @@ function setActiveFace(face) {
 }
 
 function updateProgress() {
-  const filled = FACE_ORDER.filter((face) => faceState[face]?.length === cubeSize * cubeSize && faceState[face].every(Boolean)).length;
+  const filled = FACE_ORDER.filter(isFaceComplete).length;
   document.querySelector("#face-progress").textContent = `${filled}/6 đã nhập`;
 }
 
@@ -583,7 +671,10 @@ document.querySelector("#clear-entry").addEventListener("click", () => {
 
 fileInput.addEventListener("change", () => {
   const files = [...fileInput.files];
-  if (files.length) openRecognition(files[0], activeFace);
+  if (files.length) {
+    photoQueue = files;
+    openNextQueuedPhoto();
+  }
   fileInput.value = "";
 });
 

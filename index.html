@@ -81,7 +81,7 @@
             <div class="face-toolbar">
               <div>
                 <h3>Nhập màu các mặt <span id="face-progress">0/6 đã nhập</span></h3>
-                  <p class="small-muted">Chạm vào ô để sửa màu bất cứ lúc nào.</p>
+                  <p class="small-muted">Chạm ô để sửa màu; nhập kín một mặt sẽ tự chuyển sang mặt còn thiếu.</p>
               </div>
               <div class="color-palette" role="group" aria-label="Chọn màu để nhập">
                 <button class="color-choice selected" type="button" data-color="W" aria-label="Chọn màu trắng" aria-pressed="true"><span></span></button>
@@ -102,8 +102,8 @@
 
             <div class="camera-callout">
               <span class="camera-symbol" aria-hidden="true">▣</span>
-              <div class="camera-copy"><strong>Nhận diện màu bằng ảnh</strong><small>Chọn mặt, tải ảnh rõ rồi khoanh vùng ô Rubik.</small></div>
-              <label class="button button-outline upload-button">Tải ảnh nhận diện<input id="photo-upload" type="file" accept="image/*" hidden></label>
+              <div class="camera-copy"><strong>Nhận diện màu bằng ảnh</strong><small>Chọn đúng mặt; có thể tải nhiều ảnh, mỗi ảnh một mặt.</small></div>
+              <label class="button button-outline upload-button">Tải ảnh nhận diện<input id="photo-upload" type="file" accept="image/*" multiple hidden></label>
               <button class="button button-dark" id="camera-open" type="button">Mở camera</button>
             </div>
             <p class="privacy-note"><span aria-hidden="true">◈</span> Ảnh được phân tích ngay trên thiết bị, không tải lên máy chủ. Camera chỉ bật khi bạn yêu cầu.</p>
@@ -156,11 +156,11 @@
 
     <dialog id="recognition-dialog" class="recognition-dialog" aria-labelledby="recognition-title">
       <div class="dialog-head"><div><div class="section-kicker">NHẬN DIỆN MÀU</div><h2 id="recognition-title">Khoanh vùng mặt Rubik</h2></div><button class="icon-button" id="recognition-close" type="button" aria-label="Đóng nhận diện">×</button></div>
-      <p class="muted">Đang nhận diện: <strong id="recognition-face-label"></strong>. Kéo chuột hoặc ngón tay khoanh quanh một mặt vuông, chụp thẳng và đủ sáng.</p>
+      <p class="muted">Đang nhận diện: <strong id="recognition-face-label"></strong>. Kéo từ góc này đến góc đối diện để bao trọn mặt; chụp thẳng và đủ sáng. Ảnh tải cùng lúc sẽ được gán lần lượt từ mặt đang chọn.</p>
       <div class="recognition-stage"><canvas id="recognition-canvas" aria-label="Ảnh Rubik; kéo để khoanh vùng một mặt"></canvas></div>
       <div class="recognition-controls">
         <button class="button button-outline" id="crop-reset" type="button">Chọn lại vùng</button>
-        <span>Mặt phải nằm gọn trong khung sáng.</span>
+        <span id="photo-queue-note">Ảnh này sẽ được nhập vào mặt đang chọn.</span>
       </div>
       <div class="status-message" id="recognition-message" role="status" aria-live="polite"></div>
       <div class="dialog-actions"><button class="button button-outline" id="recognition-cancel" type="button">Hủy</button><button class="button button-primary" id="recognize-face" type="button">Nhận diện màu</button></div>
