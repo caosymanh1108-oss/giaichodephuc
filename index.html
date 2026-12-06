@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7fb">
+    <meta name="description" content="Nhập màu Rubik, dùng ảnh để đối chiếu rồi xoay theo mũi tên chỉ dẫn.">
+    <title>Rubik Dễ Hiểu — Xoay theo mũi tên</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Rubik Dễ Hiểu, về đầu trang">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>rubik<span class="brand-light">.dễ hiểu</span></span>
+      </a>
+      <a class="top-link" href="#how-it-works">Hỗ trợ nhập màu <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> BẮT ĐẦU TỪ ĐÂU CŨNG ĐƯỢC</div>
+          <h1>Giải Rubik,<br><span>xoay theo mũi tên.</span></h1>
+          <p>Nhập màu sáu mặt, dùng ảnh để đối chiếu rồi làm theo mũi tên trên màn hình. Không cần biết ký hiệu Rubik.</p>
+          <div class="hero-note"><span class="note-icon">✳</span> Ảnh chỉ dùng làm mẫu để bạn nhập màu — ứng dụng không tự nhận diện màu từ ảnh.</div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-glow"></div>
+          <div class="art-cube">
+            <div class="art-face art-top"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+            <div class="art-face art-left"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+            <div class="art-face art-right"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+          </div>
+          <span class="float-label label-top">DỄ BẮT ĐẦU</span>
+          <span class="float-label label-bottom">XOAY THEO NHỊP CỦA BẠN</span>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Công cụ giải Rubik">
+        <div class="stepper" aria-label="Quy trình">
+          <div class="step active" data-step-label="1"><span>01</span> Nhập màu</div>
+          <span class="step-line"></span>
+          <div class="step" data-step-label="2"><span>02</span> Kiểm tra</div>
+          <span class="step-line"></span>
+          <div class="step" data-step-label="3"><span>03</span> Xoay theo mũi tên</div>
+        </div>
+
+        <div class="workspace-grid">
+          <section class="card entry-card" aria-labelledby="entry-title">
+            <div class="card-heading">
+              <div>
+                <div class="section-kicker">BƯỚC 1 · TRẠNG THÁI KHỐI</div>
+                <h2 id="entry-title">Cho mình xem khối Rubik nhé</h2>
+                <p class="muted">Chọn kích thước, nhập màu giống khối thật, rồi nhận hướng xoay cần làm.</p>
+              </div>
+              <span class="heading-icon" aria-hidden="true">▦</span>
+            </div>
+
+            <fieldset class="size-picker">
+              <legend>Kích thước khối</legend>
+              <div class="size-options">
+                <label><input type="radio" name="cube-size" value="2"><span>2×2</span></label>
+                <label><input type="radio" name="cube-size" value="3" checked><span>3×3</span></label>
+                <label><input type="radio" name="cube-size" value="4"><span>4×4</span></label>
+                <label><input type="radio" name="cube-size" value="5"><span>5×5</span></label>
+              </div>
+            </fieldset>
+
+            <div class="entry-instructions">
+              <span class="instruction-number">1</span>
+              <div><strong>Chọn màu rồi chạm vào ô</strong><small>Tô đúng màu bạn đang thấy trên khối.</small></div>
+              <span class="instruction-number">2</span>
+              <div><strong>Chọn mặt tiếp theo</strong><small>Ảnh giúp đối chiếu; màu cần được nhập thủ công.</small></div>
+            </div>
+
+            <div class="face-toolbar">
+              <div>
+                <h3>Nhập màu các mặt <span id="face-progress">0/6 đã nhập</span></h3>
+                  <p class="small-muted">Chạm vào ô để sửa màu bất cứ lúc nào.</p>
+              </div>
+              <div class="color-palette" role="group" aria-label="Chọn màu để nhập">
+                <button class="color-choice selected" type="button" data-color="W" aria-label="Chọn màu trắng" aria-pressed="true"><span></span></button>
+                <button class="color-choice" type="button" data-color="R" aria-label="Chọn màu đỏ" aria-pressed="false"><span></span></button>
+                <button class="color-choice" type="button" data-color="B" aria-label="Chọn màu xanh dương" aria-pressed="false"><span></span></button>
+                <button class="color-choice" type="button" data-color="Y" aria-label="Chọn màu vàng" aria-pressed="false"><span></span></button>
+                <button class="color-choice" type="button" data-color="O" aria-label="Chọn màu cam" aria-pressed="false"><span></span></button>
+                <button class="color-choice" type="button" data-color="G" aria-label="Chọn màu xanh lá" aria-pressed="false"><span></span></button>
+              </div>
+            </div>
+
+            <div class="face-grid" id="face-grid" aria-live="polite"></div>
+            <div class="orientation-note" id="orientation-note">
+              <strong>Vị trí sáu mặt khi nhập khối 3×3</strong>
+              <div class="cube-net" aria-label="Mặt trên; trái, trước, phải, sau; mặt dưới"><span>TRÊN</span><span>TRÁI</span><span>TRƯỚC</span><span>PHẢI</span><span>SAU</span><span>DƯỚI</span></div>
+              <small>Giữ nguyên hướng khối: mặt trước hướng về bạn, mặt trên ở phía trên. Chọn đúng thẻ mặt trước khi nhập màu.</small>
+            </div>
+
+            <div class="camera-callout">
+              <span class="camera-symbol" aria-hidden="true">▣</span>
+              <div class="camera-copy"><strong>Muốn dùng ảnh hoặc camera?</strong><small>Chụp từng mặt để giữ làm mẫu, sau đó tự chọn màu cho từng ô.</small></div>
+              <label class="button button-outline upload-button">Tải ảnh mặt này<input id="photo-upload" type="file" accept="image/*" hidden></label>
+              <button class="button button-dark" id="camera-open" type="button">Mở camera</button>
+            </div>
+            <p class="privacy-note"><span aria-hidden="true">◈</span> Ảnh và camera chỉ ở trên thiết bị của bạn. Camera chỉ bật sau khi bạn nhấn “Mở camera”.</p>
+
+            <div class="status-message" id="entry-message" role="status" aria-live="polite"></div>
+            <div class="entry-actions">
+              <button class="button button-text" id="clear-entry" type="button">Xóa màu đã nhập</button>
+              <button class="button button-primary" id="check-entry" type="button">Kiểm tra trạng thái <span aria-hidden="true">→</span></button>
+            </div>
+          </section>
+
+          <aside class="card guide-card" id="how-it-works">
+            <div class="guide-head"><span class="guide-icon" aria-hidden="true">↻</span><div><div class="section-kicker">GIẢI RUBIK</div><h2>Chỉ cần 3 thao tác</h2></div></div>
+            <div class="guide-item"><span class="guide-num">01</span><div><strong>Nhập màu từng mặt</strong><p>Chạm màu rồi chạm ô tương ứng. Có thể tải/chụp ảnh để nhìn lại màu.</p></div></div>
+            <div class="guide-item"><span class="guide-num">02</span><div><strong>Nhấn “Kiểm tra trạng thái”</strong><p>Nếu có ô sai hoặc thiếu, trang sẽ chỉ rõ để bạn sửa.</p></div></div>
+            <div class="guide-item"><span class="guide-num">03</span><div><strong>Xoay theo mũi tên</strong><p>Làm một lượt, bấm “Bước tiếp theo” rồi tiếp tục đến khi xong.</p></div></div>
+            <div class="guide-divider"></div>
+            <div class="guide-hint"><span aria-hidden="true">💡</span><p><strong>Mẹo chụp:</strong> chụp vuông góc, đủ sáng và thấy rõ cả 4 góc. Ảnh giúp bạn nhìn lại màu, không tự điền vào ô.</p></div>
+            <div class="guide-limit"><span class="limit-pill">LƯU Ý</span><p>Hiện tại chỉ tạo lời giải tự động cho khối <strong>3×3</strong>. Kích thước 2×2, 4×4 và 5×5 có thể nhập và lưu ảnh tham khảo, nhưng chưa hỗ trợ tính lời giải.</p></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="card solution-card" id="solution-section" aria-labelledby="solution-title" hidden>
+        <div class="solution-head">
+          <div><div class="section-kicker">LÀM THEO MŨI TÊN</div><h2 id="solution-title">Xoay khối theo chỉ dẫn</h2><p class="muted" id="solution-summary"></p></div>
+          <div class="solution-count" id="solution-count"></div>
+        </div>
+        <div class="solution-content">
+          <div class="move-panel">
+            <div class="move-panel-top"><span class="pulse-dot"></span><span id="move-progress">SẴN SÀNG</span><span class="move-progress-track"><i id="move-progress-bar"></i></span></div>
+            <div class="move-display" aria-live="polite" aria-atomic="true"><div class="move-token" id="move-token" aria-label="Hướng xoay"><span id="move-arrow">↻</span><small id="move-angle">90°</small></div><div><div class="move-caption" id="move-caption">Bắt đầu khi bạn đã sẵn sàng</div><p class="muted" id="move-detail">Nhìn thẳng vào mặt được ghi, xoay theo mũi tên rồi bấm bước tiếp theo.</p></div></div>
+            <div class="move-actions"><button class="button button-outline" id="prev-move" type="button" disabled>← Trước</button><button class="button button-primary" id="next-move" type="button" disabled>Bắt đầu <span aria-hidden="true">→</span></button></div>
+          </div>
+          <div class="direction-card"><div class="direction-legend"><div><span class="clockwise">↻</span><span>Theo chiều kim đồng hồ</span></div><div><span class="counterclockwise">↺</span><span>Ngược chiều kim đồng hồ</span></div></div><p>Luôn nhìn thẳng vào mặt được ghi. Mũi tên lớn bên trái là hướng cần xoay.</p></div>
+        </div>
+      </section>
+
+      <section class="bottom-note"><span>✦</span><p><strong>Không chắc màu nào?</strong> Bạn có thể sửa bất cứ ô nào trước khi kiểm tra. Nếu trạng thái không hợp lệ, mình sẽ chỉ bạn cách tìm lỗi — không đoán thay bạn.</p></section>
+    </main>
+    <footer><span>rubik.dễ hiểu</span><span>Nhập màu · Xoay theo mũi tên · Hoàn thành</span></footer>
+
+    <dialog id="camera-dialog" class="camera-dialog">
+      <div class="dialog-head"><div><div class="section-kicker">CHỤP ẢNH THAM KHẢO</div><h2>Chụp một mặt Rubik</h2></div><button class="icon-button" id="camera-close" type="button" aria-label="Đóng camera">×</button></div>
+      <p class="muted">Chỉ dùng ảnh để bạn đối chiếu khi nhập màu. Ứng dụng không tự nhận diện sticker.</p>
+      <div class="camera-preview"><video id="camera-video" autoplay playsinline muted></video><canvas id="camera-canvas" hidden></canvas><div class="camera-placeholder" id="camera-placeholder"><span>▣</span><strong>Camera chưa bật</strong><small>Nhấn nút bên dưới để cho phép truy cập.</small></div></div>
+      <div class="status-message" id="camera-message" role="status" aria-live="polite"></div>
+      <div class="dialog-actions"><button class="button button-outline" id="camera-start" type="button">Bật camera</button><button class="button button-primary" id="camera-capture" type="button" disabled>Chụp mặt này</button></div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
