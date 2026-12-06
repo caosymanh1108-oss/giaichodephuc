@@ -706,13 +706,15 @@ function describeNxNMove(move, size) {
         : `${layerCount} lớp từ lớp thứ ${firstLayer + 1} tính từ mặt ${faceName}`;
   const turns = positive || move.turns === 2 ? move.turns : 4 - move.turns;
   const degrees = turns === 2 ? "180°" : "90°";
-  const direction = turns === 2 ? "theo mũi tên" : turns === 3 ? "ngược chiều kim đồng hồ" : "theo chiều kim đồng hồ";
+  const turnText = turns === 2
+    ? `${degrees} theo mũi tên`
+    : `${degrees} ${turns === 3 ? "ngược chiều kim đồng hồ" : "theo chiều kim đồng hồ"} theo mũi tên`;
   const detailTarget = target === `mặt ${faceName}` ? "" : `; ${target}`;
   return {
     arrow: turns === 3 ? "↺" : "↻",
     degrees,
     caption: `Xoay ${target}`,
-    detail: `Nhìn thẳng vào mặt ${faceName}${detailTarget}. Xoay ${degrees} ${direction} theo mũi tên.`,
+    detail: `Nhìn thẳng vào mặt ${faceName}${detailTarget}. Xoay ${turnText}.`,
   };
 }
 
@@ -720,12 +722,14 @@ function describeNxNFaceMove(move) {
   const faceName = FACE_NAMES[move[0]].toLowerCase();
   const turns = move.includes("2") ? 2 : move.includes("'") ? 3 : 1;
   const degrees = turns === 2 ? "180°" : "90°";
-  const direction = turns === 2 ? "theo mũi tên" : turns === 3 ? "ngược chiều kim đồng hồ" : "theo chiều kim đồng hồ";
+  const turnText = turns === 2
+    ? `${degrees} theo mũi tên`
+    : `${degrees} ${turns === 3 ? "ngược chiều kim đồng hồ" : "theo chiều kim đồng hồ"} theo mũi tên`;
   return {
     arrow: turns === 3 ? "↺" : "↻",
     degrees,
     caption: `Xoay ${faceName}`,
-    detail: `Nhìn thẳng vào ${faceName}, xoay ${degrees} ${direction} theo mũi tên.`,
+    detail: `Nhìn thẳng vào ${faceName}, xoay ${turnText}.`,
   };
 }
 
