@@ -46,10 +46,8 @@ document.querySelectorAll('input[name="cube-size"]').forEach((radio) => {
     resetState();
     renderFaces();
     hideSolution();
-    document.querySelector("#orientation-note").hidden = cubeSize !== 3;
-    setEntryMessage(cubeSize === 3
-      ? "Đã chọn khối 3×3. Nhập hoặc nhận diện màu từng mặt; lời giải chỉ chạy sau khi trạng thái được kiểm tra."
-      : `Đã chọn khối ${cubeSize}×${cubeSize}. Bạn có thể nhập hoặc nhận diện màu; tính lời giải tự động hiện chỉ hỗ trợ 3×3.`);
+    document.querySelector("#orientation-note").hidden = false;
+    setEntryMessage(`Đã chọn khối ${cubeSize}×${cubeSize}. Nhập hoặc nhận diện màu theo đúng thứ tự sáu mặt; ứng dụng sẽ kiểm tra trạng thái trước khi giải.`);
   });
 });
 
@@ -526,6 +524,7 @@ function readCubeState() {
   if (wrongCounts.length) {
     return { error: `Mỗi màu cần xuất hiện ${expected} lần. Hiện tại ${wrongCounts.map((color) => `${COLORS[color].name}: ${counts[color]}`).join(", ")}.` };
   }
+  const solverStickers = new Uint8Array(FACE_ORDER.flatMap((face) => faceState[face].map((color) => COLOR_CHARS.indexOf(color))));
 
   if (cubeSize === 3) {
     const centerColors = Object.fromEntries(FACE_ORDER.map((face) => [face, faceState[face][4]]));
@@ -534,10 +533,10 @@ function readCubeState() {
     }
     const colorToFace = Object.fromEntries(FACE_ORDER.map((face) => [centerColors[face], face]));
     const state = FACE_ORDER.map((face) => faceState[face].map((color) => colorToFace[color]).join("")).join("");
-    return { state, counts };
+    return { state, counts, solverStickers };
   }
 
-  return { counts };
+  return { counts, solverStickers };
 }
 
 document.querySelector("#check-entry").addEventListener("click", async () => {
@@ -549,10 +548,10 @@ document.querySelector("#check-entry").addEventListener("click", async () => {
     return;
   }
   if (cubeSize !== 3) {
-    setEntryMessage(`Màu đã nhập đủ và cân bằng cho khối ${cubeSize}×${cubeSize}. Hiện ứng dụng chưa có bộ giải cho kích thước này, nên sẽ không tạo lời giải giả. Bạn vẫn có thể lưu ảnh và chỉnh màu ở trên.`, "success");
-    return;
+    await solveNxN(result.solverStickers, cubeSize);
+  } else {
+    await solveThreeByThree(result.state);
   }
-  await solveThreeByThree(result.state);
 });
 
 async function solveThreeByThree(state) {
@@ -603,12 +602,139 @@ async function solveThreeByThree(state) {
   }
 }
 
+async function solveNxN(stickers, size) {
+  const button = document.querySelector("#check-entry");
+  button.disabled = true;
+  button.innerHTML = `Đang giải khối ${size}×${size} <span aria-hidden="true">…</span>`;
+  setEntryMessage(`Đang kiểm tra trạng thái khối ${size}×${size}...`);
+  try {
+    const result = await runNxNSolver(size, stickers, (stage) => {
+      setEntryMessage(nxnProgressMessage(stage, size));
+    });
+    if (result.n !== size || result.verified !== true || !Array.isArray(result.moves)) {
+      throw new Error("Bộ giải không xác minh được kết quả.");
+    }
+    solutionMoves = result.moves.map((move) => describeNxNMove(move, size));
+    if (solutionMoves.length) {
+      renderSolution(`Lời giải ${size}×${size} đã được kiểm tra. Thực hiện từng bước; các lượt có thể xoay lớp trong.`);
+      setEntryMessage(`Đã tìm lời giải hợp lệ cho khối ${size}×${size} gồm ${solutionMoves.length} bước.`, "success");
+    } else {
+      renderSolution();
+      setEntryMessage("Khối của bạn đã ở trạng thái hoàn thành rồi! Không cần xoay thêm.", "success");
+    }
+    solutionSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    console.error(`Rubik ${size}×${size} solver failed:`, error);
+    const detail = error instanceof Error ? error.message : String(error);
+    const guidance = detail.includes("color scheme")
+      ? "Màu tâm hoặc thứ tự các mặt chưa khớp. Hãy kiểm tra đúng U, R, F, D, L, B và màu các ô tâm."
+      : "Màu có thể đủ số lượng nhưng cách sắp xếp không tạo thành trạng thái Rubik hợp lệ. Hãy kiểm tra hướng sáu mặt và các ô đã nhận diện.";
+    setEntryMessage(`Không thể giải khối ${size}×${size}: ${guidance} Chi tiết: ${detail}`, "error");
+  } finally {
+    button.disabled = false;
+    button.innerHTML = "Kiểm tra trạng thái <span aria-hidden=\"true\">→</span>";
+  }
+}
+
+function nxnProgressMessage(stage, size) {
+  const messages = {
+    validate: `Đang kiểm tra các màu và tính hợp lệ của khối ${size}×${size}...`,
+    parity: "Đang xử lý trường hợp parity của khối lớn...",
+    centers: "Đang giải các ô tâm...",
+    edges: "Đang ghép các cạnh...",
+    reduce: "Đang rút gọn về trạng thái 3×3...",
+    solve3: "Đang giải phần 3×3 cuối cùng...",
+    solve2: "Đang tìm lời giải cho khối 2×2...",
+  };
+  return messages[stage] || `Đang tính lời giải khối ${size}×${size}...`;
+}
+
+function runNxNSolver(size, stickers, onProgress) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./solver-worker.js?v=nxn-solvers-1", import.meta.url), { type: "module" });
+    const requestId = 1;
+    let finished = false;
+    const timeout = window.setTimeout(() => fail(new Error("Bộ giải đã hết thời gian chờ. Hãy thử lại.")), 120000);
+    const finish = (callback, value) => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(timeout);
+      worker.terminate();
+      callback(value);
+    };
+    const fail = (error) => finish(reject, error);
+
+    worker.addEventListener("message", (event) => {
+      const message = event.data;
+      if (message.id !== requestId) return;
+      if (message.type === "progress") onProgress(message.stage);
+      else if (message.type === "done") finish(resolve, message.result);
+      else if (message.type === "error") fail(new Error(message.message));
+    });
+    worker.addEventListener("error", (event) => {
+      event.preventDefault();
+      fail(new Error(event.message || "Không thể khởi động bộ giải."));
+    });
+    try {
+      worker.postMessage({ type: "solve", id: requestId, n: size, stickers }, [stickers.buffer]);
+    } catch (error) {
+      fail(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
+}
+
+function describeNxNMove(move, size) {
+  const positiveFaces = ["R", "U", "F"];
+  const negativeFaces = ["L", "D", "B"];
+  const touchesPositive = move.hi === size - 1;
+  const touchesNegative = move.lo === 0;
+  const positive = touchesPositive && !touchesNegative
+    ? true
+    : touchesNegative && !touchesPositive
+      ? false
+      : size - 1 - move.hi <= move.lo;
+  const face = (positive ? positiveFaces : negativeFaces)[move.axis];
+  const faceName = FACE_NAMES[face].replace(/^Mặt\s+/, "").toLowerCase();
+  const layerCount = move.hi - move.lo + 1;
+  const firstLayer = positive ? size - 1 - move.hi : move.lo;
+  const target = layerCount === 1 && firstLayer === 0
+    ? `mặt ${faceName}`
+    : firstLayer === 0
+      ? `${layerCount} lớp ngoài cùng`
+      : layerCount === 1
+        ? `lớp thứ ${firstLayer + 1} tính từ mặt ${faceName}`
+        : `${layerCount} lớp từ lớp thứ ${firstLayer + 1} tính từ mặt ${faceName}`;
+  const turns = positive || move.turns === 2 ? move.turns : 4 - move.turns;
+  const degrees = turns === 2 ? "180°" : "90°";
+  const direction = turns === 2 ? "theo mũi tên" : turns === 3 ? "ngược chiều kim đồng hồ" : "theo chiều kim đồng hồ";
+  const detailTarget = target === `mặt ${faceName}` ? "" : `; ${target}`;
+  return {
+    arrow: turns === 3 ? "↺" : "↻",
+    degrees,
+    caption: `Xoay ${target}`,
+    detail: `Nhìn thẳng vào mặt ${faceName}${detailTarget}. Xoay ${degrees} ${direction} theo mũi tên.`,
+  };
+}
+
+function describeNxNFaceMove(move) {
+  const faceName = FACE_NAMES[move[0]].toLowerCase();
+  const turns = move.includes("2") ? 2 : move.includes("'") ? 3 : 1;
+  const degrees = turns === 2 ? "180°" : "90°";
+  const direction = turns === 2 ? "theo mũi tên" : turns === 3 ? "ngược chiều kim đồng hồ" : "theo chiều kim đồng hồ";
+  return {
+    arrow: turns === 3 ? "↺" : "↻",
+    degrees,
+    caption: `Xoay ${faceName}`,
+    detail: `Nhìn thẳng vào ${faceName}, xoay ${degrees} ${direction} theo mũi tên.`,
+  };
+}
+
 let solverReady = false;
 
-function renderSolution() {
+function renderSolution(summary = "Xoay theo mũi tên; bấm “Bước tiếp theo” sau mỗi lượt.") {
   solutionSection.hidden = false;
-  document.querySelector("#solution-summary").textContent = "Xoay theo mũi tên; bấm “Bước tiếp theo” sau mỗi lượt.";
-  document.querySelector("#solution-count").textContent = `${solutionMoves.length} lượt xoay`;
+  document.querySelector("#solution-summary").textContent = summary;
+  document.querySelector("#solution-count").textContent = `${solutionMoves.length} bước`;
   currentMove = solutionMoves.length ? 0 : -1;
   updateMoveDisplay();
   updateStepper(solutionMoves.length ? 3 : 2);
@@ -639,13 +765,16 @@ function updateMoveDisplay() {
   }
   const atEnd = currentMove >= solutionMoves.length;
   const move = atEnd ? null : solutionMoves[currentMove];
-  const faceName = move ? FACE_NAMES[move[0]].toLowerCase() : "";
-  const degrees = move?.includes("2") ? "180°" : "90°";
-  arrow.textContent = atEnd ? "✓" : move.includes("'") ? "↺" : "↻";
-  angle.textContent = atEnd ? "" : degrees;
-  token.setAttribute("aria-label", atEnd ? "Đã hoàn tất" : `${arrow.textContent}, ${degrees}`);
-  caption.textContent = atEnd ? "Bạn đã hoàn thành!" : `Xoay ${faceName}`;
-  detail.textContent = atEnd ? "Nếu khối chưa hoàn chỉnh, hãy kiểm tra màu đã nhập rồi thử lại." : `Nhìn thẳng vào ${faceName}, xoay ${degrees} theo mũi tên.`;
+  const instruction = move
+    ? typeof move === "string"
+      ? describeNxNFaceMove(move)
+      : move
+    : null;
+  arrow.textContent = atEnd ? "✓" : instruction.arrow;
+  angle.textContent = atEnd ? "" : instruction.degrees;
+  token.setAttribute("aria-label", atEnd ? "Đã hoàn tất" : `${arrow.textContent}, ${instruction.degrees}`);
+  caption.textContent = atEnd ? "Bạn đã hoàn thành!" : instruction.caption;
+  detail.textContent = atEnd ? "Nếu khối chưa hoàn chỉnh, hãy kiểm tra màu đã nhập rồi thử lại." : instruction.detail;
   progress.textContent = atEnd ? "HOÀN TẤT" : `BƯỚC ${currentMove + 1} / ${solutionMoves.length}`;
   bar.style.width = `${(currentMove / solutionMoves.length) * 100}%`;
   previous.disabled = currentMove <= 0;
