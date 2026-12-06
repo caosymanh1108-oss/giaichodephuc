@@ -1,7 +1,7 @@
 const FACE_ORDER = ["U", "R", "F", "D", "L", "B"];
 const FACE_NAMES = { U: "Mặt trên", R: "Mặt phải", F: "Mặt trước", D: "Mặt dưới", L: "Mặt trái", B: "Mặt sau" };
 const COLORS = {
-  W: { name: "trắng", value: "#f7f8fb" },
+  W: { name: "trắng", value: "#ffffff" },
   R: { name: "đỏ", value: "#e9585d" },
   B: { name: "xanh dương", value: "#4b72de" },
   Y: { name: "vàng", value: "#f3c64f" },
