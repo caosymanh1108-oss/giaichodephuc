@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7fb">
-    <meta name="description" content="Nhập màu Rubik, dùng ảnh để đối chiếu rồi xoay theo mũi tên chỉ dẫn.">
+    <meta name="description" content="Nhận diện màu Rubik từ ảnh, kiểm tra trạng thái rồi làm theo mũi tên chỉ dẫn.">
     <title>Rubik Dễ Hiểu — Xoay theo mũi tên</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,8 +26,8 @@
         <div class="hero-copy">
           <div class="eyebrow"><span class="eyebrow-dot"></span> BẮT ĐẦU TỪ ĐÂU CŨNG ĐƯỢC</div>
           <h1>Giải Rubik,<br><span>xoay theo mũi tên.</span></h1>
-          <p>Nhập màu sáu mặt, dùng ảnh để đối chiếu rồi làm theo mũi tên trên màn hình. Không cần biết ký hiệu Rubik.</p>
-          <div class="hero-note"><span class="note-icon">✳</span> Ảnh chỉ dùng làm mẫu để bạn nhập màu — ứng dụng không tự nhận diện màu từ ảnh.</div>
+          <p>Chọn mặt, tải ảnh để nhận diện màu, kiểm tra trạng thái rồi làm theo mũi tên trên màn hình. Không cần biết ký hiệu Rubik.</p>
+          <div class="hero-note"><span class="note-icon">✳</span> Tự nhận diện màu từ ảnh ngay trên thiết bị; kiểm tra lại trước khi giải.</div>
         </div>
         <div class="hero-art" aria-hidden="true">
           <div class="art-glow"></div>
@@ -73,9 +73,9 @@
 
             <div class="entry-instructions">
               <span class="instruction-number">1</span>
-              <div><strong>Chọn màu rồi chạm vào ô</strong><small>Tô đúng màu bạn đang thấy trên khối.</small></div>
+              <div><strong>Nhận diện từng mặt</strong><small>Chọn đúng mặt, khoanh vùng rồi kiểm tra màu.</small></div>
               <span class="instruction-number">2</span>
-              <div><strong>Chọn mặt tiếp theo</strong><small>Ảnh giúp đối chiếu; màu cần được nhập thủ công.</small></div>
+              <div><strong>Kiểm tra rồi giải</strong><small>Sửa ô nhận sai nếu cần, sau đó xem mũi tên xoay.</small></div>
             </div>
 
             <div class="face-toolbar">
@@ -102,11 +102,11 @@
 
             <div class="camera-callout">
               <span class="camera-symbol" aria-hidden="true">▣</span>
-              <div class="camera-copy"><strong>Muốn dùng ảnh hoặc camera?</strong><small>Chụp từng mặt để giữ làm mẫu, sau đó tự chọn màu cho từng ô.</small></div>
-              <label class="button button-outline upload-button">Tải ảnh mặt này<input id="photo-upload" type="file" accept="image/*" hidden></label>
+              <div class="camera-copy"><strong>Nhận diện màu bằng ảnh</strong><small>Chọn mặt, tải ảnh rõ rồi khoanh vùng ô Rubik.</small></div>
+              <label class="button button-outline upload-button">Tải ảnh nhận diện<input id="photo-upload" type="file" accept="image/*" hidden></label>
               <button class="button button-dark" id="camera-open" type="button">Mở camera</button>
             </div>
-            <p class="privacy-note"><span aria-hidden="true">◈</span> Ảnh và camera chỉ ở trên thiết bị của bạn. Camera chỉ bật sau khi bạn nhấn “Mở camera”.</p>
+            <p class="privacy-note"><span aria-hidden="true">◈</span> Ảnh được phân tích ngay trên thiết bị, không tải lên máy chủ. Camera chỉ bật khi bạn yêu cầu.</p>
 
             <div class="status-message" id="entry-message" role="status" aria-live="polite"></div>
             <div class="entry-actions">
@@ -117,12 +117,12 @@
 
           <aside class="card guide-card" id="how-it-works">
             <div class="guide-head"><span class="guide-icon" aria-hidden="true">↻</span><div><div class="section-kicker">GIẢI RUBIK</div><h2>Chỉ cần 3 thao tác</h2></div></div>
-            <div class="guide-item"><span class="guide-num">01</span><div><strong>Nhập màu từng mặt</strong><p>Chạm màu rồi chạm ô tương ứng. Có thể tải/chụp ảnh để nhìn lại màu.</p></div></div>
+            <div class="guide-item"><span class="guide-num">01</span><div><strong>Nhận diện màu từng mặt</strong><p>Chọn mặt, tải ảnh hoặc chụp rồi khoanh vùng. Sửa các ô máy nhận diện chưa đúng.</p></div></div>
             <div class="guide-item"><span class="guide-num">02</span><div><strong>Nhấn “Kiểm tra trạng thái”</strong><p>Nếu có ô sai hoặc thiếu, trang sẽ chỉ rõ để bạn sửa.</p></div></div>
             <div class="guide-item"><span class="guide-num">03</span><div><strong>Xoay theo mũi tên</strong><p>Làm một lượt, bấm “Bước tiếp theo” rồi tiếp tục đến khi xong.</p></div></div>
             <div class="guide-divider"></div>
-            <div class="guide-hint"><span aria-hidden="true">💡</span><p><strong>Mẹo chụp:</strong> chụp vuông góc, đủ sáng và thấy rõ cả 4 góc. Ảnh giúp bạn nhìn lại màu, không tự điền vào ô.</p></div>
-            <div class="guide-limit"><span class="limit-pill">LƯU Ý</span><p>Hiện tại chỉ tạo lời giải tự động cho khối <strong>3×3</strong>. Kích thước 2×2, 4×4 và 5×5 có thể nhập và lưu ảnh tham khảo, nhưng chưa hỗ trợ tính lời giải.</p></div>
+            <div class="guide-hint"><span aria-hidden="true">💡</span><p><strong>Để nhận diện chuẩn:</strong> chụp vuông góc, đủ sáng, chỉ một mặt trong ảnh. Kiểm tra và sửa màu sai trước khi giải.</p></div>
+            <div class="guide-limit"><span class="limit-pill">LƯU Ý</span><p>Hiện tại chỉ tạo lời giải tự động cho khối <strong>3×3</strong>. Kích thước 2×2, 4×4 và 5×5 có thể nhận diện màu, nhưng chưa hỗ trợ tính lời giải.</p></div>
           </aside>
         </div>
       </section>
@@ -148,10 +148,22 @@
 
     <dialog id="camera-dialog" class="camera-dialog">
       <div class="dialog-head"><div><div class="section-kicker">CHỤP ẢNH THAM KHẢO</div><h2>Chụp một mặt Rubik</h2></div><button class="icon-button" id="camera-close" type="button" aria-label="Đóng camera">×</button></div>
-      <p class="muted">Chỉ dùng ảnh để bạn đối chiếu khi nhập màu. Ứng dụng không tự nhận diện sticker.</p>
+      <p class="muted">Chụp thẳng một mặt. Sau khi chụp, khoanh vùng mặt đó để tự nhận diện màu.</p>
       <div class="camera-preview"><video id="camera-video" autoplay playsinline muted></video><canvas id="camera-canvas" hidden></canvas><div class="camera-placeholder" id="camera-placeholder"><span>▣</span><strong>Camera chưa bật</strong><small>Nhấn nút bên dưới để cho phép truy cập.</small></div></div>
       <div class="status-message" id="camera-message" role="status" aria-live="polite"></div>
       <div class="dialog-actions"><button class="button button-outline" id="camera-start" type="button">Bật camera</button><button class="button button-primary" id="camera-capture" type="button" disabled>Chụp mặt này</button></div>
+    </dialog>
+
+    <dialog id="recognition-dialog" class="recognition-dialog" aria-labelledby="recognition-title">
+      <div class="dialog-head"><div><div class="section-kicker">NHẬN DIỆN MÀU</div><h2 id="recognition-title">Khoanh vùng mặt Rubik</h2></div><button class="icon-button" id="recognition-close" type="button" aria-label="Đóng nhận diện">×</button></div>
+      <p class="muted">Đang nhận diện: <strong id="recognition-face-label"></strong>. Kéo chuột hoặc ngón tay khoanh quanh một mặt vuông, chụp thẳng và đủ sáng.</p>
+      <div class="recognition-stage"><canvas id="recognition-canvas" aria-label="Ảnh Rubik; kéo để khoanh vùng một mặt"></canvas></div>
+      <div class="recognition-controls">
+        <button class="button button-outline" id="crop-reset" type="button">Chọn lại vùng</button>
+        <span>Mặt phải nằm gọn trong khung sáng.</span>
+      </div>
+      <div class="status-message" id="recognition-message" role="status" aria-live="polite"></div>
+      <div class="dialog-actions"><button class="button button-outline" id="recognition-cancel" type="button">Hủy</button><button class="button button-primary" id="recognize-face" type="button">Nhận diện màu</button></div>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>

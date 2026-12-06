@@ -24,8 +24,14 @@ const entryMessage = document.querySelector("#entry-message");
 const solutionSection = document.querySelector("#solution-section");
 const fileInput = document.querySelector("#photo-upload");
 const cameraDialog = document.querySelector("#camera-dialog");
+const recognitionDialog = document.querySelector("#recognition-dialog");
+const recognitionCanvas = document.querySelector("#recognition-canvas");
+const recognitionSource = document.createElement("canvas");
 const video = document.querySelector("#camera-video");
 const cameraCanvas = document.querySelector("#camera-canvas");
+let pendingPhoto = null;
+let cropRect = null;
+let cropStart = null;
 
 document.querySelectorAll(".color-choice").forEach((button) => {
   const color = button.dataset.color;
@@ -133,7 +139,7 @@ function renderPhoto(face) {
     const image = document.createElement("img");
     image.src = item.url;
     image.alt = `Ảnh tham khảo ${FACE_NAMES[face]}, ảnh ${index + 1}`;
-    image.title = "Ảnh tham khảo — màu sticker chưa được tự nhận diện";
+    image.title = "Ảnh mặt đã dùng để nhận diện màu; hãy kiểm tra các ô";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "photo-remove";
@@ -147,6 +153,225 @@ function renderPhoto(face) {
     photoBox.append(image, remove);
   });
   return photoBox;
+}
+
+function openRecognition(file, face) {
+  if (!file || !file.type.startsWith("image/")) {
+    showToast("Vui lòng chọn tệp ảnh có định dạng được hỗ trợ.");
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.onload = () => {
+    const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+    recognitionSource.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    recognitionSource.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    recognitionSource.getContext("2d", { willReadFrequently: true }).drawImage(image, 0, 0, recognitionSource.width, recognitionSource.height);
+    pendingPhoto = { face, url, name: file.name };
+    cropRect = defaultCrop();
+    cropStart = null;
+    document.querySelector("#recognition-face-label").textContent = FACE_NAMES[face];
+    setRecognitionMessage("");
+    drawRecognitionCanvas();
+    if (typeof recognitionDialog.showModal === "function") recognitionDialog.showModal();
+    else {
+      URL.revokeObjectURL(url);
+      pendingPhoto = null;
+      showToast("Trình duyệt này chưa hỗ trợ nhận diện ảnh. Hãy nhập màu thủ công.");
+    }
+  };
+  image.onerror = () => {
+    URL.revokeObjectURL(url);
+    showToast("Không mở được ảnh. Hãy thử tệp JPG, PNG hoặc WebP khác.");
+  };
+  image.src = url;
+}
+
+function defaultCrop() {
+  const side = Math.round(Math.min(recognitionSource.width, recognitionSource.height) * .82);
+  return {
+    x: Math.round((recognitionSource.width - side) / 2),
+    y: Math.round((recognitionSource.height - side) / 2),
+    width: side,
+    height: side,
+  };
+}
+
+function drawRecognitionCanvas() {
+  const width = recognitionSource.width;
+  const height = recognitionSource.height;
+  if (!width || !height) return;
+  recognitionCanvas.width = width;
+  recognitionCanvas.height = height;
+  const context = recognitionCanvas.getContext("2d");
+  context.drawImage(recognitionSource, 0, 0);
+  if (!cropRect) return;
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, width, height);
+  context.rect(cropRect.x, cropRect.y, cropRect.width, cropRect.height);
+  context.fillStyle = "rgba(10, 17, 30, .58)";
+  context.fill("evenodd");
+  context.restore();
+  context.strokeStyle = "#fff";
+  context.lineWidth = Math.max(2, width / 400);
+  context.strokeRect(cropRect.x, cropRect.y, cropRect.width, cropRect.height);
+  context.beginPath();
+  for (let index = 1; index < cubeSize; index += 1) {
+    const x = cropRect.x + cropRect.width * index / cubeSize;
+    const y = cropRect.y + cropRect.height * index / cubeSize;
+    context.moveTo(x, cropRect.y);
+    context.lineTo(x, cropRect.y + cropRect.height);
+    context.moveTo(cropRect.x, y);
+    context.lineTo(cropRect.x + cropRect.width, y);
+  }
+  context.strokeStyle = "rgba(255,255,255,.62)";
+  context.lineWidth = Math.max(1, width / 900);
+  context.stroke();
+}
+
+function cropPoint(event) {
+  const bounds = recognitionCanvas.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(recognitionCanvas.width, (event.clientX - bounds.left) * recognitionCanvas.width / bounds.width)),
+    y: Math.max(0, Math.min(recognitionCanvas.height, (event.clientY - bounds.top) * recognitionCanvas.height / bounds.height)),
+  };
+}
+
+recognitionCanvas.addEventListener("pointerdown", (event) => {
+  if (!recognitionSource.width) return;
+  event.preventDefault();
+  cropStart = cropPoint(event);
+  cropRect = { x: cropStart.x, y: cropStart.y, width: 0, height: 0 };
+  recognitionCanvas.setPointerCapture(event.pointerId);
+  drawRecognitionCanvas();
+});
+recognitionCanvas.addEventListener("pointermove", (event) => {
+  if (!cropStart) return;
+  const point = cropPoint(event);
+  const dx = point.x - cropStart.x;
+  const dy = point.y - cropStart.y;
+  const side = Math.min(
+    Math.abs(dx),
+    Math.abs(dy),
+    dx < 0 ? cropStart.x : recognitionCanvas.width - cropStart.x,
+    dy < 0 ? cropStart.y : recognitionCanvas.height - cropStart.y,
+  );
+  cropRect = {
+    x: dx < 0 ? cropStart.x - side : cropStart.x,
+    y: dy < 0 ? cropStart.y - side : cropStart.y,
+    width: side,
+    height: side,
+  };
+  drawRecognitionCanvas();
+});
+function finishCrop() {
+  cropStart = null;
+}
+recognitionCanvas.addEventListener("pointerup", finishCrop);
+recognitionCanvas.addEventListener("pointercancel", finishCrop);
+document.querySelector("#crop-reset").addEventListener("click", () => {
+  cropRect = defaultCrop();
+  drawRecognitionCanvas();
+});
+
+function median(values) {
+  values.sort((first, second) => first - second);
+  return values[Math.floor(values.length / 2)];
+}
+
+function sampleStickerColor(context, centerX, centerY, cellWidth, cellHeight) {
+  const side = Math.max(2, Math.floor(Math.min(cellWidth, cellHeight) * .32));
+  const x = Math.max(0, Math.min(recognitionSource.width - side, Math.round(centerX - side / 2)));
+  const y = Math.max(0, Math.min(recognitionSource.height - side, Math.round(centerY - side / 2)));
+  const pixels = context.getImageData(x, y, side, side).data;
+  const red = [];
+  const green = [];
+  const blue = [];
+  for (let index = 0; index < pixels.length; index += 4) {
+    red.push(pixels[index]);
+    green.push(pixels[index + 1]);
+    blue.push(pixels[index + 2]);
+  }
+  return classifyStickerColor([median(red), median(green), median(blue)]);
+}
+
+function classifyStickerColor([red, green, blue]) {
+  const maximum = Math.max(red, green, blue) / 255;
+  const minimum = Math.min(red, green, blue) / 255;
+  const delta = maximum - minimum;
+  if (maximum < .26) return null;
+  if (delta < .22 * maximum) return maximum > .53 ? "W" : null;
+  let hue;
+  if (maximum === red / 255) hue = 60 * (((green - blue) / 255 / delta) % 6);
+  else if (maximum === green / 255) hue = 60 * ((blue - red) / 255 / delta + 2);
+  else hue = 60 * ((red - green) / 255 / delta + 4);
+  hue = (hue + 360) % 360;
+  if (hue >= 348 || hue < 8) return "R";
+  if (hue >= 18 && hue < 38) return "O";
+  if (hue >= 42 && hue < 67) return "Y";
+  if (hue >= 75 && hue < 165) return "G";
+  if (hue >= 185 && hue < 260) return "B";
+  return null;
+}
+
+function setRecognitionMessage(message, type = "") {
+  const node = document.querySelector("#recognition-message");
+  node.textContent = message;
+  node.className = `status-message${type ? ` ${type}` : ""}`;
+}
+
+document.querySelector("#recognize-face").addEventListener("click", () => {
+  if (!pendingPhoto || !cropRect || cropRect.width < cubeSize * 12) {
+    setRecognitionMessage("Khung quá nhỏ. Khoanh lại một vùng lớn, bao trọn cả mặt Rubik.", "error");
+    return;
+  }
+  const cellWidth = cropRect.width / cubeSize;
+  const cellHeight = cropRect.height / cubeSize;
+  const sourceContext = recognitionSource.getContext("2d", { willReadFrequently: true });
+  const detected = [];
+  for (let row = 0; row < cubeSize; row += 1) {
+    for (let column = 0; column < cubeSize; column += 1) {
+      detected.push(sampleStickerColor(
+        sourceContext,
+        cropRect.x + (column + .5) * cellWidth,
+        cropRect.y + (row + .5) * cellHeight,
+        cellWidth,
+        cellHeight,
+      ));
+    }
+  }
+  const face = pendingPhoto.face;
+  const photo = { url: pendingPhoto.url, name: pendingPhoto.name };
+  faceState[face] = detected;
+  photos[face].push(photo);
+  pendingPhoto = null;
+  activeFace = face;
+  hideSolution();
+  renderFaces();
+  updateProgress();
+  const count = detected.filter(Boolean).length;
+  closeRecognitionDialog();
+  if (count === detected.length) {
+    setEntryMessage(`Đã nhận diện ${count}/${detected.length} ô ở ${FACE_NAMES[face]}. Hãy kiểm tra màu và sửa ô nào chưa đúng.`, "success");
+  } else {
+    setEntryMessage(`Nhận diện được ${count}/${detected.length} ô ở ${FACE_NAMES[face]}. Tô các ô còn trống hoặc chưa rõ rồi kiểm tra lại.`, "error");
+  }
+});
+
+document.querySelector("#recognition-close").addEventListener("click", closeRecognitionDialog);
+document.querySelector("#recognition-cancel").addEventListener("click", closeRecognitionDialog);
+recognitionDialog.addEventListener("click", (event) => {
+  if (event.target === recognitionDialog) closeRecognitionDialog();
+});
+recognitionDialog.addEventListener("close", () => {
+  if (pendingPhoto) URL.revokeObjectURL(pendingPhoto.url);
+  pendingPhoto = null;
+  cropRect = null;
+  cropStart = null;
+});
+function closeRecognitionDialog() {
+  if (recognitionDialog.open) recognitionDialog.close();
 }
 
 function setActiveFace(face) {
@@ -356,22 +581,9 @@ document.querySelector("#clear-entry").addEventListener("click", () => {
   renderFaces();
 });
 
-function setPhoto(face, file) {
-  if (!file || !file.type.startsWith("image/")) {
-    showToast("Vui lòng chọn tệp ảnh có định dạng được hỗ trợ.");
-    return;
-  }
-  photos[face].push({ url: URL.createObjectURL(file), name: file.name });
-  activeFace = face;
-  renderFaces();
-  showToast(`Đã lưu ảnh tham khảo cho ${FACE_NAMES[face]}. Ảnh không tự điền màu.`);
-}
-
 fileInput.addEventListener("change", () => {
   const files = [...fileInput.files];
-  if (!files.length) return;
-  const face = activeFace;
-  files.forEach((file) => setPhoto(face, file));
+  if (files.length) openRecognition(files[0], activeFace);
   fileInput.value = "";
 });
 
@@ -433,7 +645,7 @@ document.querySelector("#camera-capture").addEventListener("click", () => {
       showToast("Không lưu được ảnh. Vui lòng thử chụp lại.");
       return;
     }
-    setPhoto(activeFace, new File([blob], `rubik-${activeFace.toLowerCase()}-${Date.now()}.jpg`, { type: "image/jpeg" }));
+    openRecognition(new File([blob], `rubik-${activeFace.toLowerCase()}-${Date.now()}.jpg`, { type: "image/jpeg" }), activeFace);
     closeCameraDialog();
   }, "image/jpeg", .9);
 });
